@@ -104,6 +104,24 @@
       
       <article class="card game-card">
         <div class="game-image">
+          <img src="https://tr.rbxcdn.com/180DAY-c700adafdc4b8900d28a415ac10e9fb6/768/432/Image/Png/noFilter"
+               alt="+1 Throw a Football Gameplay" style="width: 100%; height: 100%; object-fit: cover; display: block;">
+        </div>
+        <div class="game-content">
+          <div class="pill" id="football-visits">-- Total Plays</div>
+          <h2>+1 Throw a Football</h2>
+          <div class="mini-stats">
+            <div class="mini-stat"><strong id="football-playing">--</strong><span>Active Players</span></div>
+            <div class="mini-stat"><strong id="football-peak">--</strong><span>Peak CCU</span></div>
+            <div class="mini-stat"><strong id="football-rating">--</strong><span>Rating</span></div>
+            <div class="mini-stat"><strong id="football-favorites">--</strong><span>Favorites</span></div>
+          </div>
+          <a class="btn" href="https://www.roblox.com/games/87699134909613/1-Throw-a-Football" rel="noopener noreferrer" target="_blank">Play on Roblox ↗</a>
+        </div>
+      </article>
+
+      <article class="card game-card">
+        <div class="game-image">
           <img src="assets/ping-pong-training.png"
                alt="Ping Pong Training Gameplay" style="width: 100%; height: 100%; object-fit: cover; display: block;">
         </div>
@@ -138,23 +156,7 @@
         </div>
       </article>
 
-      <article class="card game-card">
-        <div class="game-image">
-          <img src="https://tr.rbxcdn.com/180DAY-c700adafdc4b8900d28a415ac10e9fb6/768/432/Image/Png/noFilter"
-               alt="+1 Throw a Football Gameplay" style="width: 100%; height: 100%; object-fit: cover; display: block;">
-        </div>
-        <div class="game-content">
-          <div class="pill" id="football-visits">-- Total Plays</div>
-          <h2>+1 Throw a Football</h2>
-          <div class="mini-stats">
-            <div class="mini-stat"><strong id="football-playing">--</strong><span>Active Players</span></div>
-            <div class="mini-stat"><strong id="football-peak">200</strong><span>Peak CCU</span></div>
-            <div class="mini-stat"><strong id="football-rating">--</strong><span>Rating</span></div>
-            <div class="mini-stat"><strong id="football-favorites">--</strong><span>Favorites</span></div>
-          </div>
-          <a class="btn" href="https://www.roblox.com/games/87699134909613/1-Throw-a-Football" rel="noopener noreferrer" target="_blank">Play on Roblox ↗</a>
-        </div>
-      </article>
+
 
       <article class="card game-card">
         <div class="game-image">
@@ -610,6 +612,10 @@
         10774449334: 'football',
         10776235123: 'paradox'
       };
+
+      if (Number.isSafeInteger(data.footballPeakConcurrent) && data.footballPeakConcurrent >= 0) {
+        setEl('football-peak', formatMetric(data.footballPeakConcurrent));
+      }
 
    const totalVisits = data.games.reduce((sum, game) => sum + (game.visits || 0), 0);
 

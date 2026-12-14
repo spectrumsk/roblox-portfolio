@@ -44,6 +44,39 @@ export async function savePingPongPeak(playing) {
   }
 }
 
+export async function saveFootballPeak(playing) {
+  const url = process.env.KV_REST_API_URL;
+  const token = process.env.KV_REST_API_TOKEN;
+  if (!url || !token || !Number.isSafeInteger(playing) || playing < 0) return null;
+  try {
+    // Seed with the owner's previously confirmed record, then retain the highest
+    // observed live count atomically. This tracks samples, not historical Roblox analytics.
+    const script = `
+      local saved = tonumber(redis.call('GET', KEYS[1])) or 200
+      local peak = math.max(saved, tonumber(ARGV[1]))
+      if not redis.call('GET', KEYS[1]) or peak > saved then
+        redis.call('SET', KEYS[1], tostring(peak))
+      end
+      return peak
+    `;
+    const response = await fetch(url, {
+      method: 'POST',
+      headers: { Authorization: `Bearer ${token}`, 'Content-Type': 'application/json' },
+      body: JSON.stringify(['EVAL', script, '1', 'football:peak-concurrent', String(playing)]),
+      signal: AbortSignal.timeout(1500)
+    });
+    if (!response.ok) throw new Error('Peak storage unavailable');
+    const { result, error } = await response.json();
+    if (error || !Number.isSafeInteger(result) || result < Math.max(200, playing)) {
+      throw new Error('Invalid saved football peak');
+    }
+    return result;
+  } catch {
+    console.warn('Football peak storage unavailable');
+    return null;
+  }
+}
+
 export default async function handler(req, res) {
   res.setHeader('Access-Control-Allow-Origin', '*');
   res.setHeader('Access-Control-Allow-Methods', 'GET');
@@ -93,14 +126,16 @@ export default async function handler(req, res) {
       };
     });
 
-    const peakConcurrent = await savePingPongPeak(
-      games.find(game => game.id === 10628526114)?.playing
-    );
+    const [peakConcurrent, footballPeakConcurrent] = await Promise.all([
+      savePingPongPeak(games.find(game => game.id === 10628526114)?.playing),
+      saveFootballPeak(games.find(game => game.id === 10774449334)?.playing)
+    ]);
 
     res.setHeader('Cache-Control', 'public, max-age=0, s-maxage=60, stale-while-revalidate=300');
     return res.status(200).json({
       games,
       peakConcurrent,
+      footballPeakConcurrent,
       groupMembers: groupData.memberCount || 0,
       trainingGroupMembers: trainingGroupData.memberCount || 0,
       shadowstarGroupMembers: Number.isFinite(shadowstarGroupData?.memberCount)

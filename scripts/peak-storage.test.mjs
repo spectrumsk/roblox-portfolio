@@ -3,7 +3,7 @@ import assert from 'node:assert/strict';
 import { readFile } from 'node:fs/promises';
 
 const source = await readFile(new URL('../api/roblox-stats.js', import.meta.url), 'utf8');
-const { fetchRoblox, savePingPongPeak, default: handler } = await import(
+const { fetchRoblox, savePingPongPeak, saveFootballPeak, default: handler } = await import(
   `data:text/javascript;base64,${Buffer.from(source).toString('base64')}`
 );
 
@@ -101,6 +101,47 @@ test('saved peak integration and failure isolation', async () => {
   } finally {
     globalThis.fetch = originalFetch;
     for (const [key, value] of [['KV_REST_API_URL', originalEnv.url], ['KV_REST_API_TOKEN', originalEnv.token]]) {
+      if (value === undefined) delete process.env[key]; else process.env[key] = value;
+    }
+  }
+});
+
+ test('football peak persists increases, never decreases, and fails without a fake value', async () => {
+  const originalFetch = globalThis.fetch;
+  const oldUrl = process.env.KV_REST_API_URL;
+  const oldToken = process.env.KV_REST_API_TOKEN;
+  process.env.KV_REST_API_URL = 'https://football-storage.example.test';
+  process.env.KV_REST_API_TOKEN = 'test-token';
+  let saved;
+  let calls = 0;
+  globalThis.fetch = async (url, options) => {
+    calls++;
+    const [command, script, keyCount, key, candidate] = JSON.parse(options.body);
+    assert.equal(command, 'EVAL');
+    assert.equal(key, 'football:peak-concurrent');
+    assert.equal(keyCount, '1');
+    assert.match(script, /math.max\(saved, tonumber\(ARGV\[1\]\)\)/);
+    saved = Math.max(saved ?? 200, Number(candidate));
+    return { ok: true, json: async () => ({ result: saved }) };
+  };
+  try {
+    assert.equal(await saveFootballPeak(100), 200);
+    assert.equal(await saveFootballPeak(350), 350);
+    assert.equal(await saveFootballPeak(50), 350);
+    assert.equal(await saveFootballPeak(0), 350);
+    for (const invalid of [undefined, -1, NaN, Infinity, '900', 1.5]) {
+      assert.equal(await saveFootballPeak(invalid), null);
+    }
+    assert.equal(calls, 4);
+    globalThis.fetch = async () => { throw new Error('Storage unavailable'); };
+    assert.equal(await saveFootballPeak(800), null);
+    globalThis.fetch = async () => ({ ok: true, json: async () => ({ result: 100 }) });
+    assert.equal(await saveFootballPeak(800), null);
+    delete process.env.KV_REST_API_TOKEN;
+    assert.equal(await saveFootballPeak(800), null);
+  } finally {
+    globalThis.fetch = originalFetch;
+    for (const [key, value] of [['KV_REST_API_URL', oldUrl], ['KV_REST_API_TOKEN', oldToken]]) {
       if (value === undefined) delete process.env[key]; else process.env[key] = value;
     }
   }

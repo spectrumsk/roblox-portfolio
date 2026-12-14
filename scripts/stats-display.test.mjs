@@ -60,3 +60,14 @@ test('production uses the deployed API and reports an unavailable feed', async (
   const missing = await render({ games: [{ id: 9807623580, playing: 4 }, { id: 10774449334 }] });
   assert.equal(missing.elements.has('hero-playing'), false);
 });
+
+test('football peak comes from persisted API data and stays unavailable when storage fails', async () => {
+  const loaded = await render({ games: [], footballPeakConcurrent: 350 });
+  assert.equal(loaded.elements.get('football-peak').innerText, '350');
+  for (const invalid of [null, undefined, -1, '350']) {
+    const unavailable = await render({ games: [], footballPeakConcurrent: invalid });
+    assert.equal(unavailable.elements.has('football-peak'), false);
+  }
+  assert.match(html, /id="football-peak">--</);
+  assert.ok(html.indexOf('id="football-visits"') < html.indexOf('id="pingpong-visits"'));
+});
